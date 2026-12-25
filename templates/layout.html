@@ -6,9 +6,12 @@
     <title>Volunteer Shifts</title>
 </head>
 <body>
-    <nav><a href="/">Home</a></nav>
-    <main>
-        {% block content %}{% endblock %}
-    </main>
+    <nav><a href="/">Home</a> <a href="/register">Register</a></nav>
+<main>
+    {% for message in get_flashed_messages() %}
+        <p>{{ message }}</p>
+    {% endfor %}
+    {% block content %}{% endblock %}
+</main>
 </body>
 </html>
