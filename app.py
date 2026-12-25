@@ -2,9 +2,9 @@ import os
 import secrets
 import sqlite3
 from datetime import datetime
-from flask import Flask, flash, redirect, render_template, request, session
+from flask import Flask, flash, redirect, render_template, request, session, abort
 from werkzeug.security import check_password_hash, generate_password_hash
-from helpers import get_db, init_db, login_required, organiser_required
+from helpers import get_db, init_db, login_required, organiser_required, check_shift
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex()
@@ -91,40 +91,66 @@ def logout():
 @login_required
 @organiser_required
 def new_shift():
+    values = None
     if request.method == "POST":
-        event = request.form.get("event", "").strip()
-        date = request.form.get("date", "")
-        start = request.form.get("start_time", "")
-        end = request.form.get("end_time", "")
-        location = request.form.get("location", "").strip()
-        places = request.form.get("places", "")
-
-        try:
-            start_at = datetime.strptime(f"{date} {start}", "%Y-%m-%d %H:%M")
-            end_at = datetime.strptime(f"{date} {end}", "%Y-%m-%d %H:%M")
-            places = int(places)
-        except ValueError:
-            flash("Enter a valid date, times and number of places.")
-            return render_template("new_shift.html")
-
-        if not event or not location:
-            flash("Enter the event and location.")
-        elif start_at <= datetime.now():
-            flash("The shift must be in the future.")
-        elif end_at <= start_at:
-            flash("End time must be after start time.")
-        elif places < 1:
-            flash("There must be at least 1 place.")
+        values, error = check_shift(request.form)
+        if error:
+            flash(error)
         else:
             db = get_db()
             db.execute(
                 """INSERT INTO shifts (event, date, start_time, end_time,
                    location, places, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (event, date, start, end, location, places, session["user_id"]),
+                (*values.values(), session["user_id"]),
             )
             db.commit()
             db.close()
             flash("Shift created.")
             return redirect("/")
+    return render_template("new_shift.html", shift=values)
 
-    return render_template("new_shift.html")
+
+@app.route("/shifts/<int:shift_id>/edit", methods=["GET", "POST"])
+@login_required
+@organiser_required
+def edit_shift(shift_id):
+    db = get_db()
+    shift = db.execute("SELECT * FROM shifts WHERE id = ?", (shift_id,)).fetchone()
+    if shift is None:
+        db.close()
+        abort(404)
+
+    if request.method == "POST":
+        shift, error = check_shift(request.form)
+        taken = db.execute(
+            "SELECT COUNT(*) FROM signups WHERE shift_id = ?", (shift_id,)
+        ).fetchone()[0]
+        if not error and int(shift["places"]) < taken:
+            error = f"{taken} volunteers have already signed up."
+        if error:
+            flash(error)
+        else:
+            db.execute(
+                """UPDATE shifts SET event = ?, date = ?, start_time = ?,
+                   end_time = ?, location = ?, places = ? WHERE id = ?""",
+                (*shift.values(), shift_id),
+            )
+            db.commit()
+            db.close()
+            flash("Shift updated.")
+            return redirect("/")
+
+    db.close()
+    return render_template("new_shift.html", shift=shift)
+
+
+@app.route("/shifts/<int:shift_id>/delete", methods=["POST"])
+@login_required
+@organiser_required
+def delete_shift(shift_id):
+    db = get_db()
+    db.execute("DELETE FROM shifts WHERE id = ?", (shift_id,))
+    db.commit()
+    db.close()
+    flash("Shift deleted.")
+    return redirect("/")

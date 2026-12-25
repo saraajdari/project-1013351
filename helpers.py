@@ -1,3 +1,4 @@
+from datetime import datetime
 from functools import wraps
 from flask import abort, redirect, session
 
@@ -36,3 +37,24 @@ def organiser_required(f):
             abort(403)
         return f(*args, **kwargs)
     return decorated_function
+
+def check_shift(form):
+    """Read the shift form. Return the values and an error message (or None)."""
+    values = {name: form.get(name, "").strip() for name in
+              ["event", "date", "start_time", "end_time", "location", "places"]}
+    try:
+        start = datetime.strptime(f"{values['date']} {values['start_time']}", "%Y-%m-%d %H:%M")
+        end = datetime.strptime(f"{values['date']} {values['end_time']}", "%Y-%m-%d %H:%M")
+        places = int(values["places"])
+    except ValueError:
+        return values, "Enter a valid date, times and number of places."
+
+    if not values["event"] or not values["location"]:
+        return values, "Enter the event and location."
+    if start <= datetime.now():
+        return values, "The shift must be in the future."
+    if end <= start:
+        return values, "End time must be after start time."
+    if places < 1:
+        return values, "There must be at least 1 place."
+    return values, None
