@@ -1,3 +1,6 @@
+from functools import wraps
+from flask import redirect, session
+
 import sqlite3
 
 
@@ -15,3 +18,12 @@ def init_db():
     with open("schema.sql") as file:
         db.executescript(file.read())
     db.close()
+
+def login_required(f):
+    """Send visitors who aren't logged in to the login page."""
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if session.get("user_id") is None:
+            return redirect("/login")
+        return f(*args, **kwargs)
+    return decorated_function
