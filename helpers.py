@@ -1,5 +1,5 @@
 from functools import wraps
-from flask import redirect, session
+from flask import abort, redirect, session
 
 import sqlite3
 
@@ -25,5 +25,14 @@ def login_required(f):
     def decorated_function(*args, **kwargs):
         if session.get("user_id") is None:
             return redirect("/login")
+        return f(*args, **kwargs)
+    return decorated_function
+
+def organiser_required(f):
+    """Block anyone who isn't an organiser."""
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if session.get("role") != "organiser":
+            abort(403)
         return f(*args, **kwargs)
     return decorated_function

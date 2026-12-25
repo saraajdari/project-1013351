@@ -1,0 +1,14 @@
+{% extends "layout.html" %}
+
+{% block content %}
+    <h1>New shift</h1>
+    <form method="post">
+        <label>Event <input name="event" required></label>
+        <label>Date <input name="date" type="date" required></label>
+        <label>Start <input name="start_time" type="time" required></label>
+        <label>End <input name="end_time" type="time" required></label>
+        <label>Location <input name="location" required></label>
+        <label>Places <input name="places" type="number" min="1" required></label>
+        <button type="submit">Create</button>
+    </form>
+{% endblock %}

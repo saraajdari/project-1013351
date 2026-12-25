@@ -1,10 +1,10 @@
 import os
 import secrets
 import sqlite3
-
+from datetime import datetime
 from flask import Flask, flash, redirect, render_template, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
-from helpers import get_db, init_db, login_required
+from helpers import get_db, init_db, login_required, organiser_required
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex()
@@ -14,7 +14,18 @@ init_db()
 @app.route("/")
 @login_required
 def index():
-    return render_template("index.html")
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    db = get_db()
+    shifts = db.execute(
+        """SELECT shifts.*, shifts.places - COUNT(signups.id) AS places_left
+           FROM shifts LEFT JOIN signups ON signups.shift_id = shifts.id
+           WHERE shifts.date || ' ' || shifts.start_time > ?
+           GROUP BY shifts.id
+           ORDER BY shifts.date, shifts.start_time""",
+        (now,),
+    ).fetchall()
+    db.close()
+    return render_template("index.html", shifts=shifts)
 
 
 @app.route("/register", methods=["GET", "POST"])
@@ -75,3 +86,45 @@ def login():
 def logout():
     session.clear()
     return redirect("/login")
+
+@app.route("/shifts/new", methods=["GET", "POST"])
+@login_required
+@organiser_required
+def new_shift():
+    if request.method == "POST":
+        event = request.form.get("event", "").strip()
+        date = request.form.get("date", "")
+        start = request.form.get("start_time", "")
+        end = request.form.get("end_time", "")
+        location = request.form.get("location", "").strip()
+        places = request.form.get("places", "")
+
+        try:
+            start_at = datetime.strptime(f"{date} {start}", "%Y-%m-%d %H:%M")
+            end_at = datetime.strptime(f"{date} {end}", "%Y-%m-%d %H:%M")
+            places = int(places)
+        except ValueError:
+            flash("Enter a valid date, times and number of places.")
+            return render_template("new_shift.html")
+
+        if not event or not location:
+            flash("Enter the event and location.")
+        elif start_at <= datetime.now():
+            flash("The shift must be in the future.")
+        elif end_at <= start_at:
+            flash("End time must be after start time.")
+        elif places < 1:
+            flash("There must be at least 1 place.")
+        else:
+            db = get_db()
+            db.execute(
+                """INSERT INTO shifts (event, date, start_time, end_time,
+                   location, places, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (event, date, start, end, location, places, session["user_id"]),
+            )
+            db.commit()
+            db.close()
+            flash("Shift created.")
+            return redirect("/")
+
+    return render_template("new_shift.html")

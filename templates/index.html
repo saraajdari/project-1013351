@@ -2,4 +2,18 @@
 
 {% block content %}
     <h1>Upcoming shifts</h1>
+    <table>
+        <tr><th>Event</th><th>Date</th><th>Time</th><th>Location</th><th>Places left</th></tr>
+        {% for shift in shifts %}
+            <tr>
+                <td>{{ shift["event"] }}</td>
+                <td>{{ shift["date"] }}</td>
+                <td>{{ shift["start_time"] }}-{{ shift["end_time"] }}</td>
+                <td>{{ shift["location"] }}</td>
+                <td>{{ shift["places_left"] }}</td>
+            </tr>
+        {% else %}
+            <tr><td colspan="5">No upcoming shifts yet.</td></tr>
+        {% endfor %}
+    </table>
 {% endblock %}
