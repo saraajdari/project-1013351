@@ -209,3 +209,37 @@ def signup(shift_id):
 
     db.close()
     return redirect("/")
+
+@app.route("/my-shifts")
+@login_required
+def my_shifts():
+    db = get_db()
+    shifts = db.execute(
+        """SELECT shifts.* FROM shifts
+           JOIN signups ON signups.shift_id = shifts.id
+           WHERE signups.user_id = ?
+           ORDER BY shifts.date, shifts.start_time""",
+        (session["user_id"],),
+    ).fetchall()
+    db.close()
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    return render_template("my_shifts.html", shifts=shifts, now=now)
+
+
+@app.route("/cancel/<int:shift_id>", methods=["POST"])
+@login_required
+def cancel(shift_id):
+    db = get_db()
+    shift = db.execute("SELECT * FROM shifts WHERE id = ?", (shift_id,)).fetchone()
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+
+    if shift is None or shift["date"] + " " + shift["start_time"] <= now:
+        flash("You can't cancel this shift.")
+    else:
+        db.execute("DELETE FROM signups WHERE user_id = ? AND shift_id = ?",
+                   (session["user_id"], shift_id))
+        db.commit()
+        flash("Signup cancelled.")
+
+    db.close()
+    return redirect("/my-shifts")
