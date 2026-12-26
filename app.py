@@ -127,6 +127,18 @@ def edit_shift(shift_id):
         ).fetchone()[0]
         if not error and int(shift["places"]) < taken:
             error = f"{taken} volunteers have already signed up."
+        if not error:
+            # Other shifts of the volunteers who joined this one
+            others = db.execute(
+                """SELECT shifts.* FROM shifts
+                   JOIN signups ON signups.shift_id = shifts.id
+                   WHERE shifts.id != ? AND signups.user_id IN
+                     (SELECT user_id FROM signups WHERE shift_id = ?)""",
+                (shift_id, shift_id),
+            ).fetchall()
+            for other in others:
+                if shifts_overlap(shift, other):
+                    error = "This time clashes with a volunteer's other shift."
         if error:
             flash(error)
         else:
