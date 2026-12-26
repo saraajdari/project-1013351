@@ -11,7 +11,13 @@
                 <td>{{ shift["start_time"] }}-{{ shift["end_time"] }}</td>
                 <td>{{ shift["location"] }}</td>
                 <td>{{ shift["places_left"] }}</td>
-
+{% if session.get("role") == "volunteer" %}
+    <td>
+        <form method="post" action="/signup/{{ shift['id'] }}">
+            <button type="submit">Sign up</button>
+        </form>
+    </td>
+{% endif %}
                 {% if session.get("role") == "organiser" %}
                     <td>
                         <a href="/shifts/{{ shift['id'] }}/edit">Edit</a>

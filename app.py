@@ -4,7 +4,7 @@ import sqlite3
 from datetime import datetime
 from flask import Flask, flash, redirect, render_template, request, session, abort
 from werkzeug.security import check_password_hash, generate_password_hash
-from helpers import get_db, init_db, login_required, organiser_required, check_shift
+from helpers import get_db, init_db, login_required, organiser_required, check_shift, shifts_overlap
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex()
@@ -153,4 +153,59 @@ def delete_shift(shift_id):
     db.commit()
     db.close()
     flash("Shift deleted.")
+    return redirect("/")
+
+@app.route("/signup/<int:shift_id>", methods=["POST"])
+@login_required
+def signup(shift_id):
+    if session.get("role") != "volunteer":
+        abort(403)
+
+    db = get_db()
+    shift = db.execute("SELECT * FROM shifts WHERE id = ?", (shift_id,)).fetchone()
+    if shift is None:
+        db.close()
+        abort(404)
+
+    # How many people have signed up for this shift
+    taken = db.execute(
+        "SELECT COUNT(*) FROM signups WHERE shift_id = ?", (shift_id,)
+    ).fetchone()[0]
+
+    # All the shifts this volunteer already has
+    my_shifts = db.execute(
+        """SELECT shifts.* FROM shifts
+           JOIN signups ON signups.shift_id = shifts.id
+           WHERE signups.user_id = ?""",
+        (session["user_id"],),
+    ).fetchall()
+
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    error = None
+
+        # CHECK 1: the shift has already started
+    if shift["date"] + " " + shift["start_time"] <= now:
+        error = "This shift has already started."
+
+    # CHECK 2: the shift is full
+    elif taken >= shift["places"]:
+        error = "This shift is full."
+
+    # CHECK 3: it clashes with one of my shifts
+    else:
+        for other in my_shifts:
+            if shifts_overlap(shift, other):
+                error = "This overlaps a shift you already have."
+
+    if error:
+        flash(error)
+    else:
+        db.execute(
+            "INSERT INTO signups (user_id, shift_id) VALUES (?, ?)",
+            (session["user_id"], shift_id),
+        )
+        db.commit()
+        flash("You are signed up!")
+
+    db.close()
     return redirect("/")

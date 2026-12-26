@@ -58,3 +58,9 @@ def check_shift(form):
     if places < 1:
         return values, "There must be at least 1 place."
     return values, None
+
+def shifts_overlap(a, b):
+    """Return True if shifts a and b overlap."""
+    if a["date"] != b["date"]:
+        return False
+    return a["start_time"] < b["end_time"] and a["end_time"] > b["start_time"]
