@@ -9,6 +9,7 @@
     <nav>
     {% if session.get("user_id") %}
         <a href="/">Home</a>
+        <a href="/leaderboard">Leaderboard</a>
         {% if session.get("role") == "volunteer" %}
     <a href="/my-shifts">My shifts</a>
 {% endif %}

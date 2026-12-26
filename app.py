@@ -4,7 +4,7 @@ import sqlite3
 from datetime import datetime
 from flask import Flask, flash, redirect, render_template, request, session, abort
 from werkzeug.security import check_password_hash, generate_password_hash
-from helpers import get_db, init_db, login_required, organiser_required, check_shift, shifts_overlap
+from helpers import get_db, init_db, login_required, organiser_required, check_shift, shifts_overlap, merge_sort
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex()
@@ -243,3 +243,22 @@ def cancel(shift_id):
 
     db.close()
     return redirect("/my-shifts")
+
+@app.route("/leaderboard")
+@login_required
+def leaderboard():
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    db = get_db()
+    rows = db.execute(
+        """SELECT users.username,
+             SUM(strftime('%s', shifts.end_time)
+                 - strftime('%s', shifts.start_time)) / 3600.0 AS hours
+           FROM users
+           JOIN signups ON signups.user_id = users.id
+           JOIN shifts ON shifts.id = signups.shift_id
+           WHERE shifts.date || ' ' || shifts.end_time <= ?
+           GROUP BY users.id""",
+        (now,),
+    ).fetchall()
+    db.close()
+    return render_template("leaderboard.html", people=merge_sort(rows))

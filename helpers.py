@@ -64,3 +64,25 @@ def shifts_overlap(a, b):
     if a["date"] != b["date"]:
         return False
     return a["start_time"] < b["end_time"] and a["end_time"] > b["start_time"]
+
+def merge_sort(people):
+    """Sort people by hours, most first."""
+    if len(people) <= 1:
+        return people
+
+    middle = len(people) // 2
+    left = merge_sort(people[:middle])
+    right = merge_sort(people[middle:])
+
+    result = []
+    i = 0
+    j = 0
+    while i < len(left) and j < len(right):
+        if left[i]["hours"] >= right[j]["hours"]:
+            result.append(left[i])
+            i += 1
+        else:
+            result.append(right[j])
+            j += 1
+
+    return result + left[i:] + right[j:]
